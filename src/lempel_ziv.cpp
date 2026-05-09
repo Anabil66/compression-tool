@@ -1,4 +1,5 @@
 #include <iostream>
+#include <filesystem>
 #include "lempel_ziv.hpp"
 using namespace std;
 
@@ -24,16 +25,16 @@ void insertHash(vector<unsigned char>& data, int pos, vector<int>& head, vector<
     head[h] = pos;
 }
 
-Match findBestMatch(vector<unsigned char>& buffer, int currentPos, vector<int>& head, vector<int>& prev)
+Match findBestMatch(vector<unsigned char>& buffer, int currentPos, vector<int>& head, vector<int>& prev, uint64_t bytesRead)
 {
     Match best;
     best.offset = 0;
     best.length = 0;
 
-    if(currentPos + 2 >= buffer.size())
+    if(currentPos + 2 >= bytesRead)
         return best;
 
-    int h = hashFunc(buffer[currentPos], buffer[currentPos + 1], buffer[currentPos + 2]);
+    int h = hashFunc(buffer[currentPos % WINDOW_SIZE], buffer[(currentPos + 1) % WINDOW_SIZE], buffer[(currentPos + 2) % WINDOW_SIZE]);
 
     int candidate = head[h];
 
@@ -48,16 +49,16 @@ Match findBestMatch(vector<unsigned char>& buffer, int currentPos, vector<int>& 
         break;
 
  
-        if(currentPos - candidate >= SEARCH_BUFFER)
+        if(currentPos - candidate > SEARCH_BUFFER)
             break;
 
         int length = 0;
 
         while(length < LOOKAHEAD_BUFFER &&
-            currentPos + length < buffer.size() &&
-            candidate + length < buffer.size() &&
-            buffer[candidate + length] ==
-            buffer[currentPos + length])
+            currentPos + length < bytesRead &&
+            // candidate + length < currentPos &&      prevents overlapping mathces. allowed for this version.
+            buffer[(candidate + length)% WINDOW_SIZE]  ==
+            buffer[(currentPos + length)% WINDOW_SIZE] )
         {
             length++;
         }
@@ -74,7 +75,7 @@ Match findBestMatch(vector<unsigned char>& buffer, int currentPos, vector<int>& 
 
     return best;
 }
-
+/*
 vector<Token> generateTokens(vector<unsigned char>& data){
     vector<Token> tokens;
 
@@ -113,6 +114,7 @@ vector<Token> generateTokens(vector<unsigned char>& data){
 
     return tokens;
 }
+*/
 
 vector<unsigned char> decompressTokens(const vector<Token> &tokens){
     vector<unsigned char> data;
@@ -132,109 +134,149 @@ vector<unsigned char> decompressTokens(const vector<Token> &tokens){
     return data;
 }
 
-void lz(string sourceFile, string destinationFile){
-    ifstream src(sourceFile, ios::binary);
+void lz(std::string sourceFile, std::string destinationFile)
+{
+    std::ifstream src(sourceFile, std::ios::binary);
     if(!src){
-        cout << "Error: can't load file" << endl;
+        std::cout << "Error: can't load file" << endl;
         return;
     }
 
-    ofstream dest(destinationFile, ios::binary);
+    std::ofstream dest(destinationFile, std::ios::binary);
     if(!dest){
-        cout << "Error: couldn't create file" << endl;
+        std::cout << "Error: couldn't create file" << endl;
         return;
     }
 
     bitwriter writer(dest);
 
-    vector<Token> tokenBuffer;
-    vector<unsigned char> rawBuffer;
-    unsigned char buffer;
-    //uint64_t sizeLoaded = 0;
+    std::vector<int> head(HASH_SIZE, -1);
+    std::vector<int> prev(WINDOW_SIZE, -1);
 
-    while(src.read((char*)&buffer, sizeof(buffer))){
-        
-        // sizeLoaded++;
-        rawBuffer.push_back(buffer);
+    std::vector<unsigned char> buffer(WINDOW_SIZE, 0);
 
-        // if(sizeLoaded%(SEARCH_BUFFER*2) != 0) continue;
-        }
-    tokenBuffer = generateTokens(rawBuffer);
+    uint64_t originalSize = std::filesystem::file_size(sourceFile);
+    dest.write((char*)&originalSize, sizeof(originalSize));
 
-    
-    uint64_t tokenCount = tokenBuffer.size();
-    dest.write((char*)&tokenCount, sizeof(tokenCount));
+    uint64_t bytesLoaded = 0;
+    uint64_t pos = 0;
 
-        for(const auto &it: tokenBuffer){
-            if(it.type == LITERAL){      
-                writer.writeBit(0);
-                writer.writeBits(it.literal,8);
-                
-            }else{
-                writer.writeBit(1);
-                writer.writeBits(it.match.offset, 12);
-                writer.writeBits(it.match.length, 7);
+    unsigned char byte;
+
+    while(bytesLoaded < LOOKAHEAD_BUFFER &&
+          src.read((char*)&byte, 1))
+    {
+        buffer[bytesLoaded % WINDOW_SIZE] = byte;
+        bytesLoaded++;
+    }
+
+    while(pos < originalSize)
+    {
+        Match match = findBestMatch(buffer, pos, head, prev, bytesLoaded);
+
+        if(match.length >= MIN_MATCH)
+        {
+            writer.writeBit(1);
+            writer.writeBits(match.offset, 12);
+            writer.writeBits(match.length, 7);
+
+            for(int i = 0; i < match.length; i++)
+            {
+                insertHash(buffer, pos + i, head, prev);
+            }
+
+            pos += match.length;
+
+            // refill lookahead
+            while(bytesLoaded < pos + LOOKAHEAD_BUFFER &&
+                  bytesLoaded < originalSize &&
+                  src.read((char*)&byte, 1))
+            {
+                buffer[bytesLoaded % WINDOW_SIZE] = byte;
+                bytesLoaded++;
             }
         }
-        writer.flush();
+        else
+        {
+            writer.writeBit(0);
 
-        cout << "Tokens written: " << tokenCount << endl;
-        cout << "Bytes compressed: " << rawBuffer.size();
-        tokenBuffer.clear();
-        rawBuffer.clear();
+            writer.writeBits(
+                buffer[pos % WINDOW_SIZE],
+                8
+            );
 
+            insertHash(buffer, pos, head, prev);
+
+            pos++;
+
+            // refill one byte
+            if(bytesLoaded < originalSize &&
+               src.read((char*)&byte, 1))
+            {
+                buffer[bytesLoaded % WINDOW_SIZE] = byte;
+                bytesLoaded++;
+            }
+        }
+    }
+
+    writer.flush();
 }
 
-void unlz(string sourceFile, string destinationFile){
-    ifstream src(sourceFile, ios::binary);
+void unlz(std::string sourceFile, std::string destinationFile)
+{
+    std::ifstream src(sourceFile, std::ios::binary);
     if(!src){
-        cout << "Error: can't load file" << endl;
+        std::cout << "Error: couldn't open compressed file" << endl;
         return;
     }
 
-    ofstream dest(destinationFile, ios::binary);
+    std::ofstream dest(destinationFile, std::ios::binary);
     if(!dest){
-        cout << "Error: couldn't create file" << endl;
+        std::cout << "Error: couldn't create output file" << endl;
         return;
     }
-
- 
-    vector<Token> tokenBuffer;
-    vector<unsigned char> rawBuffer;
-    unsigned char buffer;
-    
-
-    uint64_t tokenCount;
-    src.read((char*)&tokenCount, sizeof(tokenCount));
-    uint64_t tokensRead = 0;
 
     bitreader reader(src);
 
-    while(tokensRead < tokenCount){
-        Token inputToken;
+    uint64_t originalSize = 0;
+    src.read((char*)&originalSize, sizeof(originalSize));
 
+    std::vector<unsigned char> buffer(WINDOW_SIZE, 0);
+
+    uint64_t pos = 0;
+
+    while(pos < originalSize)
+    {
         bool type = reader.readBit();
-        if(type == 0){
-            inputToken.type = LITERAL;
-            inputToken.literal = reader.readBits(8);
-            tokenBuffer.push_back(inputToken);
-            // cout << "R LITERAL " << inputToken.literal << endl;
-        }else{
-            inputToken.type = MATCH;
-            inputToken.match.offset = reader.readBits(12);
-            inputToken.match.length = reader.readBits(7);
-            tokenBuffer.push_back(inputToken);
-            // cout << "R MATCH OFFSET = " << inputToken.match.offset << " LENGTH = " << inputToken.match.length << endl;
+
+        if(type == 0)
+        {
+            unsigned char literal =
+                (unsigned char)reader.readBits(8);
+
+            buffer[pos % WINDOW_SIZE] = literal;
+
+            dest.put(literal);
+
+            pos++;
         }
-        tokensRead++;
-    }
+        else
+        {
+            int offset = reader.readBits(12);
+            int length = reader.readBits(7);
 
-    rawBuffer = decompressTokens(tokenBuffer);
-    for(unsigned char it : rawBuffer){
-        dest.write((char*)&it, sizeof(it));
-    }
+            uint64_t candidate = pos - offset;
 
-    cout << "Tokens read: " << tokensRead <<" Token buffer size = " << tokenBuffer.size() << endl;
-    cout << "Bytes decoded: " << rawBuffer.size() << endl;
-    
+            for(int i = 0; i < length; i++)
+            {
+                unsigned char byte = buffer[(candidate + i) % WINDOW_SIZE];
+
+                buffer[pos % WINDOW_SIZE] = byte;
+
+                dest.put(byte);
+
+                pos++;
+            }
+        }
+    }
 }

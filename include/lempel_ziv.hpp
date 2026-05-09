@@ -8,6 +8,7 @@ using namespace std;
 
 const int SEARCH_BUFFER = 4096;
 const int LOOKAHEAD_BUFFER = 64;
+const int WINDOW_SIZE = SEARCH_BUFFER + LOOKAHEAD_BUFFER;
 const int MIN_MATCH = 3;
 
 const int HASH_SIZE = 1 << 16;
@@ -82,7 +83,7 @@ public:
 
 
 
-Match findBestMatch(vector<unsigned char>& buffer, int currentPos, vector<int>& head, vector<int>& prev);
+Match findBestMatch(vector<unsigned char>& buffer, int currentPos, vector<int>& head, vector<int>& prev, uint64_t bytesRead);
 
 vector<Token> generateTokens(vector<unsigned char> &data);
 
