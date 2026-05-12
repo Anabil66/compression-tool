@@ -103,7 +103,7 @@ void huffman(string sourceFile, string destinationFile)
     }
 
     // store the values in a heap structure and heapify
-    minheap huffmanHeap;
+    minheap<node> huffmanHeap;
     for (int i = 0; i < 256; i++)
     {
         if (frequencyTable[i] == 0)

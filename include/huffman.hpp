@@ -4,6 +4,7 @@
 #include<fstream>
 #include <cstdint>
 #include <vector>
+#include "minheap.hpp"
 using namespace std;
 
 struct Code{
@@ -18,21 +19,6 @@ typedef struct node
     node *left;
     node *right;
 } node;
-
-class minheap
-{
-private:
-    int left(int x);
-    int right(int x);
-    int parent(int x);
-
-public:
-    vector<node *> heap;
-
-    void heapify();
-    node *del_node();
-    void insert(node *val);
-};
 
 void DFS(node* root, vector<Code> &symbolTable, uint32_t bits, uint8_t length);
 void writeTree(node* root, ofstream& file);

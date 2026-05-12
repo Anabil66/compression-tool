@@ -1,4 +1,5 @@
-#include "lempel_ziv.hpp"
+
+#include "bitwriter.hpp"
 
 void bitwriter::writeBit(bool bit){
     buffer <<= 1;
@@ -29,6 +30,7 @@ void bitwriter::flush(){
         out.put(buffer);
     }
 } 
+
 
 bool bitreader:: readBit(){
 
