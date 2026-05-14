@@ -151,7 +151,7 @@ void compressBlock(vector<Token> &tokens, bitwriter &writer)
     }
 }
 
-void lz(std::string sourceFile, std::string destinationFile)
+void lz(std::string sourceFile, ostream &dest)
 {
     std::ifstream src(sourceFile, std::ios::binary);
     if (!src)
@@ -159,11 +159,8 @@ void lz(std::string sourceFile, std::string destinationFile)
         std::cout << "Error: can't load file" << endl;
         return;
     }
-
-    std::ofstream dest(destinationFile, std::ios::binary);
-    if (!dest)
-    {
-        std::cout << "Error: couldn't create file" << endl;
+    if(!dest){
+        cout << "Error: couldn't create file" << endl;
         return;
     }
 
@@ -260,16 +257,13 @@ void lz(std::string sourceFile, std::string destinationFile)
 }
 
 
-void unlz(string sourceFile, string destinationFile)
+void unlz(istream &src, ofstream & dest)
 {
-    ifstream src(sourceFile, ios::binary);
-    if (!src)
-    {
-        cout << "Error: couldn't load file" << endl;
+    if(!src){
+        cout << "Error: couldn't create file" << endl;
         return;
     }
-
-    ofstream dest(destinationFile, ios::binary);
+    
     if (!dest)
     {
         cout << "Error: couldn't create file" << endl;
