@@ -1,1 +1,8 @@
 tests/
+
+build/bitwriter.o
+build/lempel_ziv.o
+build/token_encoder.o
+
+bin/compress.exe
+bin/decompress.exe

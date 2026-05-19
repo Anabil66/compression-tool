@@ -6,6 +6,29 @@
 
 namespace fs = std::filesystem;
 
+fs::path makeUniquePath(fs::path path)
+{
+    if(!fs::exists(path))
+        return path;
+
+    fs::path parent = path.parent_path();
+    std::string stem = path.stem().string();
+    std::string ext = path.extension().string();
+
+    int count = 1;
+
+    while(true)
+    {
+        fs::path candidate =
+            parent / (stem + "(" + std::to_string(count) + ")" + ext);
+
+        if(!fs::exists(candidate))
+            return candidate;
+
+        count++;
+    }
+}
+
 void decompressFile(std::istream &source, std::string destination){
     uint32_t fileNameLen;
     source.read((char*)&fileNameLen, sizeof(fileNameLen));
@@ -13,16 +36,14 @@ void decompressFile(std::istream &source, std::string destination){
     std::string fileName(fileNameLen, '\0');
     source.read(&fileName[0], fileNameLen);
 
-    std::cout << "filename: " << fileName << "\n";
-    std::cout << "stream pos before unlz: " << source.tellg() << "\n";
-
     fs::path outPath = fs::path(destination) / fileName;
+
+    outPath = makeUniquePath(outPath);
 
     std::ofstream dest(outPath, std::ios::binary);
 
     unlz(source, dest);
 
-    std::cout << "stream pos after unlz: " << source.tellg() << "\n";
 
 }
 
@@ -35,6 +56,8 @@ void decompressDirectory(std::istream &source, std::string destination)
     source.read(&dirName[0], dirNameLen);
 
     fs::path dirPath = fs::path(destination) / dirName;
+    dirPath = makeUniquePath(dirPath);
+
     fs::create_directory(dirPath);
 
     uint32_t entryCount;
@@ -64,8 +87,6 @@ void decompress(std::string source, std::string destination){
 
     if(type == 'f'){
         decompressFile(src, destination);
-        std::cout << "stream pos after decompress: " << src.tellg() << "\n";
-        std::cout << "file size: " << fs::file_size(sourcePath) << "\n";
     }else if(type == 'd'){
         decompressDirectory(src, destination);
     }else{
@@ -86,7 +107,7 @@ int main(int argc, char** argv){
     {
         if(source == "help")
         {
-            std::cout << "Usage: decompress <source> <destination>\nArguments:\nsource:\tpath to the .mzp file to decompress\ndestination:\tpath to the directory where file will be extracted\n            \tuse . for current directory ";
+            std::cout << "Usage: decompress <source> <destination>\nArguments:\nsource:     \tpath to the .mzp file to decompress\ndestination:\tpath to the directory where file will be extracted\n            \tuse . for current directory\n\nIMPORTANT: always enclose the paths in double quotes \"<path>\" to avoid any plausible errors";
         }
         else
         {
@@ -97,6 +118,10 @@ int main(int argc, char** argv){
     else if(argc == 3)
     {
         std::string destination = argv[2];
+
+        if(source[0] == '.' && source[1] == '/'){
+            source = (fs::current_path() / source.substr(2)).string();
+        }
 
         if(destination == ".")
         {

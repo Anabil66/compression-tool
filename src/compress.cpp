@@ -6,6 +6,29 @@
 
 namespace fs = std::filesystem;
 
+fs::path makeUniquePath(fs::path path)
+{
+    if(!fs::exists(path))
+        return path;
+
+    fs::path parent = path.parent_path();
+    std::string stem = path.stem().string();
+    std::string ext = path.extension().string();
+
+    int count = 1;
+
+    while(true)
+    {
+        fs::path candidate =
+            parent / (stem + "(" + std::to_string(count) + ")" + ext);
+
+        if(!fs::exists(candidate))
+            return candidate;
+
+        count++;
+    }
+}
+
 void compressFile(std::string source, std::string destination)
 {  
     fs::path sourcePath = source;
@@ -13,6 +36,8 @@ void compressFile(std::string source, std::string destination)
     std::string fileName = sourcePath.filename().string();
 
     fs::path outPath = fs::path(destination) / (stemName + ".mzp");
+
+    outPath = makeUniquePath(outPath);
 
     std::ofstream dest(outPath, std::ios::binary);
     char f = 'f';
@@ -66,6 +91,8 @@ void compressDirectory(std::string source, std::string destination)
     std::string stemName = sourcePath.stem().string();
     fs::path outPath = fs::path(destination) / (stemName + ".mzp");
 
+    outPath = makeUniquePath(outPath);
+
     std::ofstream dest(outPath, std::ios::binary);
 
     traverseDirectory(sourcePath, dest);
@@ -102,7 +129,7 @@ int main(int argc, char** argv)
     {
         if(source == "help")
         {
-            std::cout << "Usage: compress <source> <destination>\nArguements:\nsource:\tpath to the file/directory to compress\ndestination:\tpath to directory where output will be written\n            \tuse . for current directory";
+            std::cout << "Usage: compress <source> <destination>\nArguements:\nsource:     \tpath to the file/directory to compress\ndestination:\tpath to directory where output will be written\n            \tuse . for current directory\n\nIMPORTANT: always enclose the paths in double quotes \"<path>\" to avoid any plausible errors";
         }
         else
         {
@@ -113,6 +140,10 @@ int main(int argc, char** argv)
     else if(argc == 3)
     {
         std::string destination = argv[2];
+
+        if(source[0] == '.' && source[1] == '/'){
+            source = (fs::current_path() / source.substr(2)).string();
+        }
 
         if(destination == ".")
         {
