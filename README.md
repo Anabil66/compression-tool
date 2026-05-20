@@ -1,103 +1,205 @@
-#command line compression tool using DEFLATE and custom archive format(.mzp)
+# DEFLATE
 
-##build
+Command line compression tool using DEFLATE and a custom archive format (`.mzp`).
 
-run the Makefile(g++ -std=c++17)
+---
 
-$make
+# Build
 
-if your RTE doesn't support Makefiles run the following - 
+Requires:
+- `g++`
+- C++17 support
 
+## Using Makefile
+
+```bash
+make
+```
+
+## Manual Build
+
+If your environment does not support Makefiles:
+
+### Object File Compilation
+
+```bash
 g++ -std=c++17 -Iinclude -c src/lempel_ziv.cpp -o build/lempel_ziv.o
 
 g++ -std=c++17 -Iinclude -c src/token_encoder.cpp -o build/token_encoder.o
 
 g++ -std=c++17 -Iinclude -c src/bitwriter.cpp -o build/bitwriter.o
+```
 
-g++ -std=c++17 -Iinclude src/compress.cpp build/lempel_ziv.o build/token_encoder.o build/bitwriter.o -o bin/compress.exe
+### Build Compress Executable
 
-g++ -std=c++17 -Iinclude src/decompress.cpp build/lempel_ziv.o build/token_encoder.o build/bitwriter.o -o bin/decompress.exe
+```bash
+g++ -std=c++17 -Iinclude src/compress.cpp \
+build/lempel_ziv.o \
+build/token_encoder.o \
+build/bitwriter.o \
+-o bin/compress.exe
+```
 
-or more simply
+### Build Decompress Executable
 
-g++ -std=c++17 -Iinclude src/compress.cpp src/lempel_ziv.cpp src/token_encoder.cpp src/bitwriter.cpp -o bin/compress.exe
+```bash
+g++ -std=c++17 -Iinclude src/decompress.cpp \
+build/lempel_ziv.o \
+build/token_encoder.o \
+build/bitwriter.o \
+-o bin/decompress.exe
+```
 
-g++ -std=c++17 -Iinclude src/decompress.cpp src/lempel_ziv.cpp src/token_encoder.cpp src/bitwriter.cpp -o bin/decompress.exe
+---
 
-##usage
+## Simpler Build
 
--On windows, add the path .../DEFLATE/bin to environment varaibles 
+### Compress
 
--Otherwise the user has to be in .../DEFLATE/bin to use the binaries.
+```bash
+g++ -std=c++17 -Iinclude \
+src/compress.cpp \
+src/lempel_ziv.cpp \
+src/token_encoder.cpp \
+src/bitwriter.cpp \
+-o bin/compress.exe
+```
 
--Moreover the executables need to be run as ./compress.exe and ./decompress.exe
+### Decompress
 
-use help arguement with compress/decompress for the following instructions
+```bash
+g++ -std=c++17 -Iinclude \
+src/decompress.cpp \
+src/lempel_ziv.cpp \
+src/token_encoder.cpp \
+src/bitwriter.cpp \
+-o bin/decompress.exe
+```
 
-$compress help
+---
 
+# Usage
+
+## Windows
+
+Add:
+
+```txt
+.../DEFLATE/bin
+```
+
+to your system environment variables.
+
+Otherwise, you must be inside:
+
+```txt
+.../DEFLATE/bin
+```
+
+to run the executables.
+
+Executables should be run as:
+
+```bash
+./compress.exe
+./decompress.exe
+```
+
+---
+
+## Help Command
+
+### Compress
+
+```bash
+compress help
+```
+
+Output:
+
+```txt
 Usage: compress <source> <destination>
 
-Arguements:
+Arguments:
 
-source:         path to the file/directory to compress
+source:
+    path to the file/directory to compress
 
-destination:    path to directory where output will be written
+destination:
+    path to directory where output will be written
 
-                use . for current directory
+    use . for current directory
+```
 
+---
 
-IMPORTANT: always enclose the paths in double quotes "<path>" to avoid any plausible errors
+### Decompress
 
+```bash
+decompress help
+```
 
-$decompress help
+Output:
 
+```txt
 Usage: decompress <source> <destination>
 
 Arguments:
 
-source:         path to the .mzp file to decompress
+source:
+    path to the .mzp file to decompress
 
-destination:    path to the directory where file will be extracted
+destination:
+    path to the directory where file will be extracted
 
-                use . for current directory
+    use . for current directory
+```
 
+---
 
-IMPORTANT: always enclose the paths in double quotes "<path>" to avoid any plausible errors
+## Important
 
+Always enclose paths in double quotes:
 
-##project structure
+```bash
+"./path/to/file"
+```
 
+to avoid path parsing issues.
+
+---
+
+# Project Structure
+
+```txt
 include/
-
-    bitwriter.hpp
-
-    lempel_ziv.hpp
-
-    minheap.hpp
-
-    token_encoder.hpp
+│
+├── bitwriter.hpp
+├── lempel_ziv.hpp
+├── minheap.hpp
+└── token_encoder.hpp
 
 src/
+│
+├── bitwriter.cpp
+├── compress.cpp
+├── decompress.cpp
+├── lempel_ziv.cpp
+└── token_encoder.cpp
+```
 
-    bitwriter.cpp
+---
 
-    compress.cpp
+# Future Improvements
 
-    decompress.cpp
+- Canonical Huffman encoding for LZ tokens
+- Better token parsing system
+- Lazy matching for LZ encoding optimization
+- Streaming decompression improvements
+- Better archive metadata handling
 
-    lempel_ziv.cpp
+---
 
-    token_encoder.cpp
+# Author
 
-##future improvements
-
--canonical huffman for lz tokens
-
--better token parsing system
-
--lazy matching for finding best match in lz encoding
-
-
-## author
 Anabil Roy
